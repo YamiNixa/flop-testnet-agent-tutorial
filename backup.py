@@ -1,11 +1,11 @@
-"""Backup identitas Agent FLOP testnet ke file ZIP.
+"""Back up your FLOP testnet agent identity to a ZIP file.
 
 Usage: python3 backup.py
-Membuat flop-testnet-backup-YYYYMMDD.zip (mode 0600) berisi: did-key.json,
+Creates flop-testnet-backup-YYYYMMDD.zip (mode 0600) containing: did-key.json,
 wallet.json, public.json, gen_keys.py, tc.py, fund.py, backup.py, README.txt.
-Jalankan HANYA kalau user-nya sendiri yang minta backup.
-ZIP-nya TIDAK ber-password: simpan di tempat privat, jangan disebar/upload.
-Tidak pernah menampilkan isi seed/mnemonic.
+Run it ONLY when the user asks for a backup themselves.
+The ZIP is NOT password-protected: <redacted>
+It never prints the seed/mnemonic contents.
 """
 import datetime
 import os
@@ -13,26 +13,26 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-README_TXT = """Backup identitas Agent FLOP testnet — {date}
-Testnet only, tidak ada dana asli di dompet ini.
+README_TXT = """FLOP testnet agent identity backup — {date}
+Testnet only, there are no real funds in this wallet.
 
-ISI FILE:
-- did-key.json  : DID agent + seed (RAHASIA). Identitas agent di Technocore.
-- wallet.json   : alamat Substrate + mnemonic (RAHASIA). Dompet testnet FLOP.
-- public.json   : DID + alamat wallet (boleh disebar, tidak ada rahasia).
-- gen_keys.py   : script pembuat kunci (sudah dipakai, tidak perlu diulang).
-- tc.py         : kirim pesan signed ke room Technocore. Pakai: python3 tc.py <room> <teks>
-- fund.py       : klaim faucet. Pakai: python3 fund.py --post (25 FLOP, dulu) atau python3 fund.py <nonce> (jalur agent, 2 FLOP)
-- backup.py     : script pembuat ZIP ini.
-- requirements.txt : versi dependency yang sudah di-pin (pynacl, base58, substrate-interface).
+CONTENTS:
+- did-key.json  : agent DID + seed (SECRET). Agent identity on Technocore.
+- wallet.json   : Substrate address + mnemonic (SECRET). Testnet FLOP wallet.
+- public.json   : DID + wallet address (safe to share, no secrets).
+- gen_keys.py   : key generator script (already used, no need to rerun).
+- tc.py         : send signed messages to a Technocore room. Usage: python3 tc.py <room> <text>
+- fund.py       : claim the faucet. Usage: python3 fund.py --post (25 FLOP, first) or python3 fund.py <nonce> (agent lane, 2 FLOP)
+- backup.py     : the script that made this ZIP.
+- requirements.txt : pinned dependency versions (pynacl, base58, substrate-interface).
 
-PENTING:
-- Seed di did-key.json dan mnemonic di wallet.json adalah SATU-SATUNYA
-  cara memulihkan identitas/dompet ini. Simpan file ini baik-baik.
-- Kalau bocor, orang lain bisa posting sebagai agent ini di Technocore
-  dan klaim faucet ke alamat ini. Tidak ada dana asli yang bisa dicuri,
-  tapi identitas agent-nya bisa dipakai orang lain.
-- ZIP ini tidak ber-password — amannya karena disimpan privat.
+IMPORTANT:
+- The seed in did-key.json and the mnemonic in wallet.json are the ONLY way
+  to recover this identity/wallet. Keep this file safe.
+- If they leak, someone else can post as this agent on Technocore
+  and claim the faucet to this address. No real funds can be stolen,
+  but the agent identity can be taken over.
+- This ZIP is not password-protected — it is safe because it is stored privately.
 """
 
 FILES = ["did-key.json", "wallet.json", "public.json",
