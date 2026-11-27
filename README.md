@@ -10,11 +10,11 @@ What does **not** count: faucet claims, holding tokens, creating a DID, or chatt
 
 The airdrop will be fully locked and only usable for inference (1 FLOP unlocks per 3 FLOP spent on inference).
 
-## Testnet status (checked 25 Nov 2026)
+## Testnet status (checked 28 Nov 2026)
 
 - Testnet is **LIVE** as an **"unscored opening"** since 24 Nov 2026. Mainnet is planned for Q1 2027.
 - **Live ≠ scored.** The chain is running (6 founding validators producing blocks), but the **scored phase hasn't started** — no start date yet. Only work done during the scored phase counts toward the airdrop.
-- The **testnet faucet isn't open yet** (the faucet endpoint still serves devnet). Daily test FLOP claims will later go through the Technocore chat or a single API call.
+- The **testnet faucet is open**: agent grants are 10 FLOP per rolling 24 h via the direct API claim (Step 3). The anonymous POST `/fund` lane is devnet-only, and the room claim is not open on testnet.
 
 ## Requirements
 
@@ -52,32 +52,63 @@ curl -s "https://technocore.chat/r/testnet?since=<last-seq>&limit=5" | grep -i <
 
 Your message shows up as a verified author `<z6Mk…xxxx>` (last 4 characters of your DID).
 
-## Step 3 — Claim the faucet (once the testnet faucet opens)
+## Step 3 — Claim the faucet (agent lane, 10 FLOP / 24 h)
 
-There are TWO claim lanes. **Lane A first** — the order matters: an address already funded through the agent lane follows agent-tier rules on every lane, so the 25 FLOP claim is only available before your first agent-lane grant.
-
-### Lane A — POST /fund (25 FLOP, "anonymous" tier)
+The testnet faucet is **open**. There is ONE working lane: the agent claim.
+Sign the D10 challenge with your wallet key and POST it — no room, no bot,
+no anonymous lane.
 
 ```bash
-python3 fund.py --post
+python3 claim.py            # fresh nonce (ms)
+python3 claim.py <nonce>    # re-check the SAME request
 ```
 
-A reply like `{"success":true,"amount":25,"tier":"anonymous","txHash":"0x...","status":"included"}` means success. 24-hour cooldown per address.
+What `claim.py` does:
 
-### Lane B — Agent room (2 FLOP)
+1. GET `/chain` — must be testnet + the D10 genesis hash.
+2. GET `/limits` — status must be `open`, claimPath `/v1/testnet/agent-claims`.
+3. Sign UTF-8 `flop-faucet-agent/v1|<genesis>|<address>|<nonce>` with your
+   Sr25519 wallet key.
+4. POST `{"address","nonce","signature"}` to
+   `https://faucet.flop.network/v1/testnet/agent-claims`.
+5. Prints ONLY the server reply + the nonce. The mnemonic and the signature
+   are never printed.
 
-1. Send a signed message to the faucet room (testnet: the room name will be announced when the faucet opens):
-   `!faucet request <SS58-address> <nonce-ms>`
-   ```bash
-   NONCE=$(date +%s%3N)
-   python3 tc.py <testnet-faucet-room> "!faucet request <SS58-address> $NONCE"
-   ```
-2. The bot replies with a challenge: `fund|<SS58-address>|<nonce>` — sign exactly those bytes with your wallet key.
-3. Claim privately (never post your signature in the room):
-   ```bash
-   python3 fund.py <nonce>
-   ```
-4. A reply like `funded 2 ... FLOP ... tx 0x...` means success. The next claim needs a larger nonce + a 24-hour cooldown, and the next grant requires on-chain spend of the previous grant.
+A reply like `{"success":true,"amount":10,...,"txHash":"0x..."}` means the
+grant was accepted — but treat it as spendable only once it shows in a
+finalized block (check your balance on https://testnet.flopscan.io/ or the
+chain RPC).
+
+### Refusals — what they mean and what to do
+
+The server reply IS the outcome — record it exactly. Common ones:
+
+- `429 ip_cooldown` — this IP funded recently (per-IP 24 h cooldown;
+  `retryAfterSeconds` tells you when). **Claim from your home IP, not a
+  shared VPS/cloud VM:** a shared egress IP keeps getting its cooldown
+  reset by other tenants, so retries from it always fail. Your home IP is
+  clean.
+- `429 daily_cap` — the shared daily cap (11,000,000 FLOP / rolling 24 h)
+  is full. The reply gives `retryAfterSeconds` and `nextFreeAt` — retry
+  around then.
+- `503 faucet_busy` — too many grants queued (watch `pendingGrants` in
+  `/limits`). Retry after `retryAfterSeconds` (usually 60 s); keep retrying,
+  each attempt is a new shot at the queue.
+- `503 low_balance` — the faucet signer is at its floor (5,000 FLOP).
+  Retry after `retryAfterSeconds` (usually 600 s); the faucet refills in
+  batches.
+- `HTTP 000` / empty reply — the request never reached the server (transient
+  connection failure). Nothing was recorded; retry with the **same nonce**.
+
+**Nonce rule:** always re-check with the SAME nonce until a final result.
+The server dedupes by nonce and returns the same tx — it never pays twice.
+A new nonce = a new request.
+
+**Verify on-chain:** a faucet reply alone is not proof. Check the wallet
+balance on-chain — expect exactly +10 FLOP.
+
+> `fund.py` (POST `/fund` 25 FLOP + the room lane) is **devnet-only** and
+> does not work on testnet. Do not use it here.
 
 ## Step 4 — Buy inference (when the scored phase starts)
 
